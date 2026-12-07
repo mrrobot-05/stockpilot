@@ -113,8 +113,87 @@ Full semantics are documented in `backend/README.md`.
 
 ## AI roadmap (v1.1)
 
+> Superseded by the v2 plan below: one workflow, measured, not five features.
+
 - Natural-language chat assistant that calls the API
 - Demand forecasting and reorder suggestions
 - Receipt/invoice OCR to create stock movements
 - Stock anomaly detection
 - Auto-categorisation and semantic search
+
+## v2 — Reorder Copilot
+
+StockPilot v2 is a decision layer, not a chatbot. It has one workflow: *Given the catalogue,
+movement history, supplier terms and constraints, propose this week's purchase recommendations
+(product, quantity, supplier, order-by date, reason) for human approval.* Forecasting and
+reorder maths are deterministic code with unit tests; the LLM only plans tool calls and
+explains results. Every number it shows comes back from a tool, never from the model.
+
+### Metrics
+
+| Metric                       | Definition                                                                             | Baseline today | Target                   | How measured            |
+| ---------------------------- | -------------------------------------------------------------------------------------- | -------------- | ------------------------ | ----------------------- |
+| Reorder coverage             | % of products that stock out in the holdout window which were flagged                  | 66.7%          | >= 90%                   | eval harness simulation |
+| Over-order rate              | % of flagged lines that did not need replenishment                                     | 10.3%          | <= 10%                   | eval harness simulation |
+| Quantity accuracy            | share of lines within +/-20% of the simulated optimal quantity                         | 0.0%           | >= 80%                   | eval harness            |
+| Constraint compliance        | runs with zero violations of budget cap, MOQ, lead time, duplicate open PO             | 33.3%          | 100%                     | eval harness            |
+| Agent task success           | recommended line set matches needed reorders and every line satisfies hard constraints; agent adds tool checks | 42.0%          | >= 85%                   | golden set              |
+| Hallucinated figures         | N/A for deterministic recommenders (excluded from the score); must be 0 once an agent exists | N/A            | 0, enforced structurally | trace audit             |
+| p95 latency                  | 95th percentile end-to-end recommendation time                                         | 0.04 ms        | < 3s                     | benchmark               |
+| Cost per 100 recommendations | model + infra spend                                                                    | N/A            | measured, target < $0.50 | token accounting        |
+| Determinism                  | identical inputs produce an identical recommendation                                   | 100%           | required                 | eval harness            |
+
+### Architecture
+
+- **ForecastService** (pure): history to demand rate and interval. No I/O, no LLM.
+- **ReorderPolicy** (pure): context plus forecast to ranked recommendations with reasons.
+  Enforces the budget cap, MOQ, pack size, lead time and duplicate open POs.
+- **CopilotAgent**: LLM tool-calling over ~6 read tools. It plans the call sequence and never
+  computes figures itself.
+- **Approval gate** before any ledger write: recommendations are proposals until a human
+  approves a line.
+- **Idempotency key** on apply, so a retried approval cannot double-post a movement.
+- **MCP server** exposing the same read tools to other clients.
+
+Invariant: every number in an explanation must originate from a tool result, never from the
+model.
+
+### Phases
+
+| Phase                | Duration  | Deliverable                                                                                                                             | Exit criteria                                                                                                     |
+| -------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1 Frame              | 2 days    | this section                                                                                                                            | metric baselines recorded, scope fixed                                                                            |
+| 2 Instrument         | 1 week    | eval harness with 50 scenarios and a naive baseline                                                                                     | baseline numbers printed for every metric                                                                         |
+| 3 Deterministic core | 1.5 weeks | forecast service, reorder policy, schema migration adding supplier.lead_time_days, product.moq, product.pack_size, and a budget setting | backtest 12 months, WAPE at least 15% better than the naive reorder-level rule, all 177 existing tests still pass |
+| 4 Copilot layer      | 2 weeks   | LLM planner over 6 tools, approval gate, idempotency                                                                                    | agent task success >= 85% on the golden set, zero hallucinated figures, determinism holds                         |
+| 5 Harden and ship    | 1 week    | auth on mutating routes, rate limits, hard spend cap, Docker, public deploy                                                             | p95 < 3s, cost per 100 measured and under target, spend cap verified                                              |
+| 6 Package            | 1 week    | demo video, README with measured numbers, two write-ups, MCP server                                                                     | all numbers in the README reproducible from a single command                                                      |
+
+### Out of scope
+
+- Model fine-tuning.
+- A vector database or semantic search over the catalogue; SQL is correct at this scale.
+- A general-purpose chat assistant.
+- Multi-tenant auth.
+- Mobile clients.
+- Real supplier API integrations.
+- Forecasting beyond one baseline plus one model.
+
+### Decision log
+
+- 2026-12-07: LLM at the edges; the deterministic core is testable without it.
+- 2026-12-07: No model-generated numbers.
+- 2026-12-07: No vector DB for a catalogue of this size.
+- 2026-12-07: No fine-tuning.
+- 2026-12-07: No agent framework in phase 4; write the tool loop by hand and adopt a framework
+  only where it earns its place.
+- 2026-12-07: Recommendations are proposals, never direct ledger writes.
+- 2026-12-07: The eval set is fixed before the agent exists, to avoid grading our own homework.
+
+### Risks
+
+- **Scope creep back to five features** — cut scope, never reorder phases.
+- **Eval overfitting** — keep a held-out scenario set unseen by the agent phase.
+- **LLM non-determinism** — temperature 0, recorded traces, a determinism check in CI.
+- **Cost blow-up on a public endpoint** — spend cap and a per-IP rate limit.
+- **Missing supplier data** — sane defaults plus the phase 3 migration.
