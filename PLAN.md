@@ -189,6 +189,7 @@ model.
   only where it earns its place.
 - 2026-12-07: Recommendations are proposals, never direct ledger writes.
 - 2026-12-07: The eval set is fixed before the agent exists, to avoid grading our own homework.
+- 2026-12-08: Backtest demand comes from UCI Online Retail II (CC BY 4.0); supplier terms are simulated because the source contains none.
 
 ### Risks
 
