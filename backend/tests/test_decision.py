@@ -166,6 +166,16 @@ def test_opening_stock_is_identical_across_forecasters(real_data) -> None:
         assert result.opening_stock == opening
 
 
+def test_cost_identity_holds(real_data) -> None:
+    _, _, report = real_data
+    result = report.results["MovingAverage"]
+    assert result.total_cost == pytest.approx(
+        result.total_stockout_days * decision.STOCKOUT_PENALTY
+        + result.total_holding_unit_days * decision.HOLDING_COST,
+        rel=1e-9,
+    )
+
+
 def test_decision_loss_is_deterministic() -> None:
     matrix = demand_matrix()
     split = split_demand(matrix)
@@ -286,6 +296,36 @@ def test_sweep_respects_the_documented_grid_size() -> None:
     assert len(report.scenarios) == 36
     assert report.summary.scenarios == 36
     assert report.summary.skus == 2
+
+
+@pytest.fixture(scope="module")
+def real_sweep(real_data):
+    matrix, split, _ = real_data
+    return decision.run_sensitivity_sweep(matrix, split)
+
+
+def test_sweep_summary_invariants(real_sweep) -> None:
+    summary = real_sweep.summary
+    assert summary.scenarios == 36
+    assert summary.best_real_beats_seasonal_naive == summary.scenarios
+    assert summary.moving_average_wins + summary.croston_sba_wins == summary.scenarios
+    assert summary.improvement_min == pytest.approx(8.5, abs=0.1)
+    assert summary.improvement_median == pytest.approx(13.9, abs=0.1)
+    assert summary.improvement_max == pytest.approx(18.4, abs=0.1)
+    assert summary.moving_average_wins == 29
+    assert summary.croston_sba_wins == 7
+
+
+@pytest.mark.parametrize("missing", ["SeasonalNaive", "ZeroForecaster"])
+def test_sweep_names_a_missing_factory(missing) -> None:
+    matrix, split = _synthetic_split(skus=2)
+    factories = {
+        name: factory
+        for name, factory in DEFAULT_FACTORIES.items()
+        if name != missing
+    }
+    with pytest.raises(ValueError, match=missing):
+        decision.run_sensitivity_sweep(matrix, split, factories=factories)
 
 
 def test_sweep_is_deterministic_across_two_runs() -> None:

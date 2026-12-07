@@ -639,10 +639,10 @@ def main(argv: list[str] | None = None) -> int:
     # Imported here to keep the import graph acyclic: decision imports backtest.
     from evals import decision
 
-    report = run_backtest()
+    matrix = demand_matrix()
+    report = run_backtest(matrix)
     _print_report(report)
 
-    matrix = demand_matrix()
     split = split_demand(matrix)
     decision_report = decision.evaluate_decision_loss(matrix, split)
     decision.print_decision_report(decision_report)

@@ -91,6 +91,16 @@ cannot reach it; `test_selection_only_receives_training_length` asserts exactly
 that. After a model wins, it is fit on the full training window and the holdout
 is predicted once.
 
+**CV horizon limitation.** The rolling-origin CV uses a 28-day horizon
+(`CV_HORIZON`), but the cost-based CV simulates the policy over a cover window
+of `lead_time + review + safety`, which is 35 days for lead 21 and 44 days for
+lead 30 (21 and 28 for leads 7 and 14). For the longer lead times the forecast
+slice is therefore clamped to the 28-day horizon during cost cross-validation.
+This applies equally to every model, so the comparison between them stays fair,
+but it weakens cost CV at long lead times: the simulated policy sees less
+forecast than it would in the full holdout run. The WAPE CV is unaffected
+because it scores exactly the 28-day block.
+
 ## Results
 
 Real run (`python -m evals.backtest`, ~1 s):
@@ -135,7 +145,9 @@ What the numbers say, plainly:
   honest shape of this data.
 - Against SeasonalNaive specifically, every real forecaster wins: CrostonSBA
   98, MovingAverage 90, SeasonalExponential 115 SKUs. ZeroForecaster "wins"
-  128, again because of the zero-day effect above.
+  128, again because of the zero-day effect above. SeasonalNaive is the weakest
+  real forecaster on decision cost (998,878 vs MovingAverage's 861,316), so
+  these win counts measure against the weakest sensible baseline.
 - No SKU had a zero holdout total, so all 150 SKUs are scored.
 
 ## Why WAPE is the wrong objective here
@@ -150,11 +162,13 @@ an underforecast that empties the shelf and an overforecast that fills the
 warehouse are the same absolute error.
 
 For a reorder decision that is backwards. The expensive mistake is a stockout;
-dead stock is merely capital tied up. A zero forecast is the perfect WAPE on
-zero days and the worst possible ordering policy: it never orders, so it
-guarantees the shelf empties. Optimising WAPE would therefore select a policy
-that deliberately leaves the shelves bare. The forecast should be judged by the
-decisions it produces, not by how closely it traces the daily numbers.
+dead stock is merely capital tied up. A zero forecast scores WAPE exactly 1.0000
+by construction: it is the anchor, where 1.0 means no better than predicting
+nothing and 0.0 is a perfect forecast. It is also the worst possible ordering
+policy: it never orders, so it guarantees the shelf empties. Optimising WAPE
+would therefore select a policy that deliberately leaves the shelves bare. The
+forecast should be judged by the decisions it produces, not by how closely it
+traces the daily numbers.
 
 ## Decision-loss method
 
@@ -216,7 +230,7 @@ SeasonalNaive, and `WkAgg` / `WkMed` the weekly-WAPE diagnostic described below.
   after the opening stock runs out; it sits at zero stock for the rest of the
   year) and 1,606,686 units short. The real forecasters have 2,351-3,258
   stockout days, an order of magnitude fewer. ZeroForecaster's cost, 3,015,106,
-  is 3.4x the cheapest real policy.
+  is 3.5x the cheapest real policy.
 - **MovingAverage has the lowest total cost**, 861,316. Versus ZeroForecaster
   (3,015,106) that is 2,153,790 less, a 71% reduction. Versus SeasonalNaive
   (998,878) it is 137,562 less, about 14%. CrostonSBA is close behind at
@@ -282,6 +296,13 @@ re-prices the result, so the sweep is exact, not sampled.
 | Median improvement over ZeroForecaster | 69.4% |
 | MovingAverage-vs-Croston ranking flips | yes (MA 29, Croston 7) |
 
+A note on reading these summary numbers: the 8.5-18.4% bounds are the min and max
+improvement across the 36 scenarios, not a per-SKU spread; 13.9% is the median
+across scenarios; and the ~69% figure is a median improvement versus
+ZeroForecaster, not a bound. The baseline is SeasonalNaive, which is the weakest
+real forecaster on cost (998,878 vs MovingAverage 861,316), so the improvement is
+measured against the weakest sensible baseline.
+
 Because the top-two ranking flips, the defensible claim is about the family, not
 a winner:
 
@@ -331,6 +352,23 @@ Per scenario (`Best` is the best real forecaster):
 | 30 | 200 | 3 | MovingAverage | 1324071 | 1505551 | 12.1% |
 | 30 | 200 | 7 | MovingAverage | 1356139 | 1591324 | 14.8% |
 | 30 | 200 | 14 | MovingAverage | 1456860 | 1726595 | 15.6% |
+
+### What the sweep does not vary
+
+The 36 scenarios vary only three knobs: lead time, stockout penalty and safety
+days. Everything else in the policy is fixed, so the sweep does not test it:
+
+- **Review period stays 7 days** (`REVIEW_PERIOD`): orders are only placed on
+  day 0, 7, 14, ...
+- **Opening stock stays 14 days of the SKU's training mean**, rounded up with a
+  floor of 1 (`opening_stock`). Neither the 14-day cover nor the `ceil` and the
+  `>= 1` floors are varied.
+- **Holding cost stays 0.01 per unit-day** while the penalty is swept 50-200, so
+  the cost ratio is only varied from 5000:1 to 20000:1, not the two weights
+  independently.
+
+The ranking could move under a longer review period or a different
+opening-stock rule; this was not tested.
 
 ## What this means for the product
 

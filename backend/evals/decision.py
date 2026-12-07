@@ -612,6 +612,10 @@ def run_sensitivity_sweep(
     final cost line.
     """
     candidates = DEFAULT_FACTORIES if factories is None else factories
+    required = ("SeasonalNaive", "ZeroForecaster")
+    missing = [name for name in required if name not in candidates]
+    if missing:
+        raise ValueError(f"missing required factory for the sweep: {', '.join(missing)}")
     available = sorted(split.train.skus)
     selected = available if skus is None else sorted(skus)
     if not selected:
