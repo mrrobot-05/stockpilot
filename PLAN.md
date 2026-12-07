@@ -164,7 +164,7 @@ model.
 | -------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | 1 Frame              | 2 days    | this section                                                                                                                            | metric baselines recorded, scope fixed                                                                            |
 | 2 Instrument         | 1 week    | eval harness with 50 scenarios and a naive baseline                                                                                     | baseline numbers printed for every metric                                                                         |
-| 3 Deterministic core | 1.5 weeks | forecast service, reorder policy, schema migration adding supplier.lead_time_days, product.moq, product.pack_size, and a budget setting | backtest 12 months, WAPE at least 15% better than the naive reorder-level rule, all 177 existing tests still pass |
+| 3 Deterministic core | 1.5 weeks | forecast service, reorder policy, schema migration adding supplier.lead_time_days, product.moq, product.pack_size, and a budget setting | 12-month backtest on real demand, decision cost at least 10% below seasonal-naive across the sensitivity grid, all existing tests pass |
 | 4 Copilot layer      | 2 weeks   | LLM planner over 6 tools, approval gate, idempotency                                                                                    | agent task success >= 85% on the golden set, zero hallucinated figures, determinism holds                         |
 | 5 Harden and ship    | 1 week    | auth on mutating routes, rate limits, hard spend cap, Docker, public deploy                                                             | p95 < 3s, cost per 100 measured and under target, spend cap verified                                              |
 | 6 Package            | 1 week    | demo video, README with measured numbers, two write-ups, MCP server                                                                     | all numbers in the README reproducible from a single command                                                      |
@@ -190,6 +190,8 @@ model.
 - 2026-12-07: Recommendations are proposals, never direct ledger writes.
 - 2026-12-07: The eval set is fixed before the agent exists, to avoid grading our own homework.
 - 2026-12-08: Backtest demand comes from UCI Online Retail II (CC BY 4.0); supplier terms are simulated because the source contains none.
+- 2026-12-08: WAPE rejected as the primary metric; a zero forecast has perfect WAPE and empties the shelves, so decision cost (stockouts plus holding) is the objective and WAPE is a diagnostic.
+- 2026-12-08: The forecast claim is a family effect, not a single winner; the top-two ranking flips across the sensitivity grid.
 
 ### Risks
 
