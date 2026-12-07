@@ -45,6 +45,12 @@
               <input class="form-control" id="supplier-form-address" name="address"
                 maxlength="500" value="{{ values.address or '' }}" />
             </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label sp-label" for="supplier-form-lead-time">Lead time (days)</label>
+              <input class="form-control" type="number" step="1" min="0" max="365"
+                id="supplier-form-lead-time" name="lead_time_days"
+                value="{{ values.lead_time_days }}" />
+            </div>
             <div class="col-12">
               <label class="form-label sp-label" for="supplier-form-notes">Notes</label>
               <textarea class="form-control" id="supplier-form-notes" name="notes"

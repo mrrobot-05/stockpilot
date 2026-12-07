@@ -29,7 +29,7 @@ def test_initial_migration_creates_full_schema(tmp_path: Path) -> None:
             "suppliers",
             "stock_movements",
         }
-        assert len(inspector.get_columns("products")) == 13
+        assert len(inspector.get_columns("products")) == 15
 
         # SQLAlchemy skips reflection of SQLite expression indexes, so read sqlite_master.
         with engine.connect() as connection:
@@ -122,5 +122,83 @@ def test_initial_migration_creates_full_schema(tmp_path: Path) -> None:
             db.add(movement)
             db.commit()
             assert db.get(StockMovement, movement.id).movement_type == MovementType.IN
+    finally:
+        engine.dispose()
+
+
+def test_reorder_terms_migration_up_down_up_with_existing_data(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "roundtrip.db"
+    url = f"sqlite:///{db_path.as_posix()}"
+
+    config = Config(str(ALEMBIC_INI))
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    config.set_main_option("sqlalchemy.url", url)
+
+    command.upgrade(config, "head")
+
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("INSERT INTO suppliers (name) VALUES ('Existing Supplier')")
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO products "
+                    "(sku, name, cost_price, sell_price, quantity, reorder_level, is_active) "
+                    "VALUES ('EXIST-1', 'Existing Product', 0, 0, 4, 2, 1)"
+                )
+            )
+
+        command.downgrade(config, "-1")
+        downgraded = inspect(engine)
+        assert "moq" not in {
+            column["name"] for column in downgraded.get_columns("products")
+        }
+        assert "pack_size" not in {
+            column["name"] for column in downgraded.get_columns("products")
+        }
+        assert "lead_time_days" not in {
+            column["name"] for column in downgraded.get_columns("suppliers")
+        }
+
+        def expression_indexes() -> set[str]:
+            with engine.connect() as connection:
+                rows = connection.execute(
+                    text(
+                        "SELECT name FROM sqlite_master "
+                        "WHERE type='index' AND name IN "
+                        "('uq_products_sku_lower', 'uq_suppliers_name_lower')"
+                    )
+                )
+                return {row[0] for row in rows}
+
+        assert expression_indexes() == {
+            "uq_products_sku_lower",
+            "uq_suppliers_name_lower",
+        }
+
+        command.upgrade(config, "head")
+
+        assert expression_indexes() == {
+            "uq_products_sku_lower",
+            "uq_suppliers_name_lower",
+        }
+
+        with engine.connect() as connection:
+            product = connection.execute(
+                text("SELECT moq, pack_size FROM products WHERE sku = 'EXIST-1'")
+            ).one()
+            supplier_lead_time = connection.execute(
+                text(
+                    "SELECT lead_time_days FROM suppliers "
+                    "WHERE name = 'Existing Supplier'"
+                )
+            ).scalar_one()
+
+        assert tuple(product) == (1, 1)
+        assert supplier_lead_time == 7
     finally:
         engine.dispose()

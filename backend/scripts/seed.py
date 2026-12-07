@@ -24,6 +24,7 @@ SUPPLIERS = [
         "555-0101",
         "1 Main Street",
         "Preferred vendor for hardware",
+        3,
     ),
     (
         "Globex",
@@ -32,6 +33,7 @@ SUPPLIERS = [
         "555-0102",
         "22 Market Road",
         "Fast shipping",
+        7,
     ),
     (
         "Initech",
@@ -40,6 +42,7 @@ SUPPLIERS = [
         "555-0103",
         "9 Industrial Way",
         "Bulk orders",
+        14,
     ),
 ]
 
@@ -54,6 +57,8 @@ PRODUCTS = [
         "sell_price": "39.99",
         "quantity": 25,
         "reorder_level": 8,
+        "moq": 1,
+        "pack_size": 1,
     },
     {
         "sku": "WIRELESS-MOUSE",
@@ -65,6 +70,8 @@ PRODUCTS = [
         "sell_price": "24.99",
         "quantity": 20,
         "reorder_level": 10,
+        "moq": 6,
+        "pack_size": 5,
     },
     {
         "sku": "USB-C-CABLE",
@@ -76,6 +83,8 @@ PRODUCTS = [
         "sell_price": "8.99",
         "quantity": 12,
         "reorder_level": 15,
+        "moq": 12,
+        "pack_size": 10,
     },
     {
         "sku": "NOTEBOOK-A5",
@@ -87,6 +96,8 @@ PRODUCTS = [
         "sell_price": "5.50",
         "quantity": 60,
         "reorder_level": 20,
+        "moq": 50,
+        "pack_size": 10,
     },
     {
         "sku": "PENS-12",
@@ -98,6 +109,8 @@ PRODUCTS = [
         "sell_price": "9.95",
         "quantity": 40,
         "reorder_level": 15,
+        "moq": 12,
+        "pack_size": 1,
     },
     {
         "sku": "DESK-ORGANIZER",
@@ -109,6 +122,8 @@ PRODUCTS = [
         "sell_price": "18.00",
         "quantity": 15,
         "reorder_level": 6,
+        "moq": 1,
+        "pack_size": 1,
     },
     {
         "sku": "ERGONOMIC-CHAIR",
@@ -120,6 +135,8 @@ PRODUCTS = [
         "sell_price": "199.00",
         "quantity": 8,
         "reorder_level": 3,
+        "moq": 1,
+        "pack_size": 1,
     },
     {
         "sku": "STANDING-DESK",
@@ -131,6 +148,8 @@ PRODUCTS = [
         "sell_price": "449.00",
         "quantity": 5,
         "reorder_level": 2,
+        "moq": 1,
+        "pack_size": 1,
     },
 ]
 
@@ -166,6 +185,7 @@ def _get_or_create_supplier(
     phone: str,
     address: str,
     notes: str,
+    lead_time_days: int,
 ) -> Supplier:
     supplier = db.scalar(select(Supplier).where(Supplier.name == name))
     if supplier is None:
@@ -176,6 +196,7 @@ def _get_or_create_supplier(
             phone=phone,
             address=address,
             notes=notes,
+            lead_time_days=lead_time_days,
         )
         db.add(supplier)
         db.commit()
@@ -183,13 +204,45 @@ def _get_or_create_supplier(
     return supplier
 
 
+def _refresh_seed_terms(db: Session) -> int:
+    """Refresh reorder terms on demo rows the seed owns, leaving user rows alone.
+
+    Ownership is identified by the seed's exact SKU list for products and its
+    supplier names for suppliers; nothing else is read or written.
+    """
+    changed = 0
+    for name, *contact in SUPPLIERS:
+        lead_time_days = contact[-1]
+        supplier = db.scalar(select(Supplier).where(Supplier.name == name))
+        if supplier is not None and supplier.lead_time_days != lead_time_days:
+            supplier.lead_time_days = lead_time_days
+            changed += 1
+    for spec in PRODUCTS:
+        product = db.scalar(select(Product).where(Product.sku == spec["sku"]))
+        if product is None:
+            continue
+        row_changed = False
+        for field in ("moq", "pack_size"):
+            if getattr(product, field) != spec[field]:
+                setattr(product, field, spec[field])
+                row_changed = True
+        if row_changed:
+            changed += 1
+    db.commit()
+    return changed
+
+
 def seed() -> None:
-    """Populate the database once; skip entirely if any products already exist."""
+    """Populate demo data once, or refresh its reorder terms on an existing DB."""
     db = SessionLocal()
     try:
         existing = db.scalar(select(func.count()).select_from(Product)) or 0
         if existing:
-            print(f"Seed skipped: {existing} products already exist.")
+            changed = _refresh_seed_terms(db)
+            print(
+                f"Seed refreshed: {changed} demo rows updated; "
+                f"{existing} products already exist."
+            )
             return
 
         categories = {
@@ -215,6 +268,8 @@ def seed() -> None:
                     sell_price=spec["sell_price"],
                     quantity=spec["quantity"],
                     reorder_level=spec["reorder_level"],
+                    moq=spec["moq"],
+                    pack_size=spec["pack_size"],
                 ),
             )
             products[spec["sku"]] = product

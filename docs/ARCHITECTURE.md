@@ -38,9 +38,9 @@ SQLite (backend/stockpilot.db, or DATABASE_URL)
 
 | Model | Key fields | Notes |
 | --- | --- | --- |
-| `Product` | `sku`, `name`, `category_id`, `supplier_id`, cost/sell price, `quantity`, `reorder_level`, `is_active` | Opening stock is set at creation and creates no ledger row. |
+| `Product` | `sku`, `name`, `category_id`, `supplier_id`, cost/sell price, `quantity`, `reorder_level`, `moq`, `pack_size`, `is_active` | Opening stock is set at creation and creates no ledger row. |
 | `Category` | `name`, `description` | Unique name; product count is computed by a grouped query. |
-| `Supplier` | `name`, contact/email/phone/address/notes | Unique name; product count is computed by a grouped query. |
+| `Supplier` | `name`, contact/email/phone/address/notes, `lead_time_days` | Unique name; product count is computed by a grouped query. |
 | `StockMovement` | `product_id`, `movement_type`, `quantity`, `quantity_change`, `stock_after`, `note`, `created_at` | Immutable ledger; no PATCH/DELETE routes. |
 
 Expression indexes (`lower(sku)`, `lower(name)`) enforce case-insensitive uniqueness at the

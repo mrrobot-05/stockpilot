@@ -13,6 +13,8 @@ PRODUCT_HEADER = [
     "sell_price",
     "quantity",
     "reorder_level",
+    "moq",
+    "pack_size",
     "is_active",
     "created_at",
     "updated_at",
@@ -70,7 +72,7 @@ def test_products_csv_contents(client: TestClient) -> None:
     assert response.headers["content-disposition"] == 'attachment; filename="products.csv"'
     parsed = rows(response)
     assert parsed[0] == PRODUCT_HEADER
-    assert parsed[1][:10] == [
+    assert parsed[1][:12] == [
         "CSV-1",
         "Desk Lamp",
         "Adjustable, matte black",
@@ -80,14 +82,16 @@ def test_products_csv_contents(client: TestClient) -> None:
         "25.50",
         "9",
         "4",
+        "1",
+        "1",
         "true",
     ]
-    assert parsed[1][10] == created["created_at"]
-    assert parsed[1][11] == created["updated_at"]
+    assert parsed[1][12] == created["created_at"]
+    assert parsed[1][13] == created["updated_at"]
     assert parsed[2][0] == "CSV-2"
     assert parsed[2][3] == ""
     assert parsed[2][4] == ""
-    assert parsed[2][9] == "false"
+    assert parsed[2][11] == "false"
 
 
 def test_csv_formula_cells_are_sanitized(client: TestClient) -> None:

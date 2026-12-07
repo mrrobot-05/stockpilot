@@ -14,6 +14,7 @@
             <th scope="col">Contact</th>
             <th scope="col">Email</th>
             <th scope="col">Phone</th>
+            <th scope="col" class="text-end">Lead time</th>
             <th scope="col" class="text-end">Products</th>
             <th scope="col" class="text-end">Actions</th>
           </tr>
@@ -25,6 +26,7 @@
               <td class="small text-body-secondary">{{ supplier.contact_name or '—' }}</td>
               <td class="small text-body-secondary">{{ supplier.email or '—' }}</td>
               <td class="small text-body-secondary text-nowrap">{{ supplier.phone or '—' }}</td>
+              <td class="text-end oc-num text-nowrap">{{ supplier.lead_time_days }} d</td>
               <td class="text-end oc-num">
                 <a href="/products?supplier_id={{ supplier.id }}">{{ product_count }}</a>
               </td>

@@ -80,6 +80,16 @@
               <input class="form-control" type="number" step="1" min="0" id="product-form-reorder"
                 name="reorder_level" value="{{ values.reorder_level }}" />
             </div>
+            <div class="col-6 col-lg-3">
+              <label class="form-label sp-label" for="product-form-moq">MOQ</label>
+              <input class="form-control" type="number" step="1" min="1" max="100000" id="product-form-moq"
+                name="moq" value="{{ values.moq }}" />
+            </div>
+            <div class="col-6 col-lg-3">
+              <label class="form-label sp-label" for="product-form-pack">Pack size</label>
+              <input class="form-control" type="number" step="1" min="1" max="100000" id="product-form-pack"
+                name="pack_size" value="{{ values.pack_size }}" />
+            </div>
             <div class="col-12">
               <div class="form-check">
                 <input class="form-check-input" type="checkbox" id="product-form-active"

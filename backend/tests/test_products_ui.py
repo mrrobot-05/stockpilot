@@ -69,6 +69,8 @@ def test_products_list_renders(client: TestClient) -> None:
         'id="product-table"',
         'hx-target="#product-table"',
         "sp-sort-link",
+        "MOQ",
+        "Pack",
         'id="modal-root"',
         'hx-get="/products/new"',
         'hx-get="/products/1/edit"',
@@ -293,6 +295,44 @@ def test_edit_form_rejects_quantity(client: TestClient) -> None:
     assert "Use the stock movements API to change quantity" in response.text
     assert 'id="productFormModal"' in response.text
     assert client.get(f"/api/products/{product_id}").json()["quantity"] == 20
+
+
+def test_product_form_renders_order_terms(client: TestClient) -> None:
+    _, _, products = setup_products(client)
+
+    for path in ("/products/new", f"/products/{products[0]['id']}/edit"):
+        response = client.get(path)
+        assert response.status_code == 200
+        html = response.text
+        assert 'name="moq"' in html
+        assert 'name="pack_size"' in html
+
+
+def test_product_order_terms_render_values(client: TestClient) -> None:
+    product = client.post(
+        "/api/products",
+        json={"sku": "TERMS-9", "name": "Terms Widget", "moq": 37, "pack_size": 43},
+    ).json()
+
+    table = client.get("/products").text
+    assert '<td class="text-end oc-num">37</td>' in table
+    assert '<td class="text-end oc-num">43</td>' in table
+
+    detail = client.get(f"/products/{product['id']}").text
+    assert '<dt>MOQ</dt><dd class="oc-num">37</dd>' in detail
+    assert '<dt>Pack size</dt><dd class="oc-num">43</dd>' in detail
+
+
+def test_create_product_from_form_persists_order_terms(client: TestClient) -> None:
+    response = client.post(
+        "/products",
+        data=product_form_data(sku="TERMS-1", moq="12", pack_size="10"),
+    )
+
+    assert response.status_code == 200
+    created = client.get("/api/products", params={"q": "TERMS-1"}).json()["items"][0]
+    assert created["moq"] == 12
+    assert created["pack_size"] == 10
 
 
 def test_delete_product_from_confirm_removes(client: TestClient) -> None:

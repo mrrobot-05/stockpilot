@@ -52,7 +52,76 @@ def test_create_product_defaults(client: TestClient) -> None:
     assert Decimal(str(created["sell_price"])) == 0
     assert created["quantity"] == 0
     assert created["reorder_level"] == 0
+    assert created["moq"] == 1
+    assert created["pack_size"] == 1
     assert created["is_active"] is True
+
+
+def test_create_product_with_order_terms(client: TestClient) -> None:
+    created = make_product(client, moq=6, pack_size=5)
+
+    assert created["moq"] == 6
+    assert created["pack_size"] == 5
+
+    fetched = client.get(f"/api/products/{created['id']}")
+    assert fetched.status_code == 200
+    assert fetched.json()["moq"] == 6
+    assert fetched.json()["pack_size"] == 5
+
+
+def test_patch_product_order_terms(client: TestClient) -> None:
+    created = make_product(client)
+
+    response = client.patch(
+        f"/api/products/{created['id']}", json={"moq": 12, "pack_size": 10}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["moq"] == 12
+    assert body["pack_size"] == 10
+    fetched = client.get(f"/api/products/{created['id']}").json()
+    assert (fetched["moq"], fetched["pack_size"]) == (12, 10)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("moq", 0), ("pack_size", 0), ("moq", 100001), ("pack_size", 100001)],
+)
+def test_product_order_terms_validation(
+    client: TestClient, field: str, value: int
+) -> None:
+    payload = {"sku": "SKU-1", "name": "Widget", field: value}
+
+    assert client.post("/api/products", json=payload).status_code == 422
+
+    created = make_product(client, sku="SKU-OK")
+    assert (
+        client.patch(f"/api/products/{created['id']}", json={field: value}).status_code
+        == 422
+    )
+
+
+@pytest.mark.parametrize("field", ["moq", "pack_size"])
+def test_patch_product_terms_explicit_null_rejected(
+    client: TestClient, field: str
+) -> None:
+    created = make_product(client, moq=6, pack_size=5)
+
+    response = client.patch(f"/api/products/{created['id']}", json={field: None})
+
+    assert response.status_code == 422
+    body = client.get(f"/api/products/{created['id']}").json()
+    assert (body["moq"], body["pack_size"]) == (6, 5)
+
+
+def test_patch_product_empty_body_keeps_terms(client: TestClient) -> None:
+    created = make_product(client, moq=6, pack_size=5)
+
+    response = client.patch(f"/api/products/{created['id']}", json={})
+
+    assert response.status_code == 200
+    assert (response.json()["moq"], response.json()["pack_size"]) == (6, 5)
 
 
 def test_duplicate_sku_conflict(client: TestClient) -> None:

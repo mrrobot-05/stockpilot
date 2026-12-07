@@ -47,6 +47,7 @@ def test_suppliers_list_renders_and_search(client: TestClient) -> None:
         "Acme Supply",
         "Globex",
         "Jane Doe",
+        "Lead time",
         'id="supplier-table"',
         'hx-get="/suppliers/new"',
         'id="modal-root"',
@@ -127,6 +128,39 @@ def test_supplier_edit_updates_table(client: TestClient) -> None:
     assert body["name"] == "Acme Renamed"
     assert body["contact_name"] == "Janet"
     assert body["phone"] == "555-0199"
+
+
+def test_supplier_form_renders_and_persists_lead_time(client: TestClient) -> None:
+    acme, _ = setup_suppliers(client)
+
+    for path in ("/suppliers/new", f"/suppliers/{acme['id']}/edit"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert 'name="lead_time_days"' in response.text
+
+    response = client.post(
+        "/suppliers", data=form_data("Lead Supplier", lead_time_days="30")
+    )
+    assert response.status_code == 200
+    created = next(
+        item
+        for item in client.get("/api/suppliers").json()
+        if item["name"] == "Lead Supplier"
+    )
+    assert created["lead_time_days"] == 30
+
+
+def test_supplier_lead_time_renders_values(client: TestClient) -> None:
+    supplier = client.post(
+        "/api/suppliers", json={"name": "Lead Co", "lead_time_days": 23}
+    ).json()
+
+    table = client.get("/suppliers").text
+    assert '<td class="text-end oc-num text-nowrap">23 d</td>' in table
+
+    modal = client.get(f"/suppliers/{supplier['id']}/edit").text
+    assert 'name="lead_time_days"' in modal
+    assert 'value="23"' in modal
 
 
 def test_supplier_delete_clears_product_reference(client: TestClient) -> None:

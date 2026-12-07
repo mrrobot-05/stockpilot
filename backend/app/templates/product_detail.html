@@ -58,6 +58,8 @@
           <div><dt>Cost price</dt><dd class="oc-num">{{ product.cost_price|money }}</dd></div>
           <div><dt>Sell price</dt><dd class="oc-num">{{ product.sell_price|money }}</dd></div>
           <div><dt>Reorder level</dt><dd class="oc-num">{{ product.reorder_level }}</dd></div>
+          <div><dt>MOQ</dt><dd class="oc-num">{{ product.moq }}</dd></div>
+          <div><dt>Pack size</dt><dd class="oc-num">{{ product.pack_size }}</dd></div>
           <div><dt>Status</dt><dd>
             {% if product.quantity == 0 %}
               <span class="badge text-bg-danger">Out of stock</span>

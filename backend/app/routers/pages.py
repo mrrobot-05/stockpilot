@@ -134,6 +134,8 @@ DEFAULT_FORM_VALUES: dict[str, object] = {
     "sell_price": "0.00",
     "quantity": 0,
     "reorder_level": 0,
+    "moq": 1,
+    "pack_size": 1,
     "is_active": True,
 }
 
@@ -150,6 +152,8 @@ def _form_values_from_product(product: Product) -> dict[str, object]:
         "sell_price": str(product.sell_price),
         "quantity": product.quantity,
         "reorder_level": product.reorder_level,
+        "moq": product.moq,
+        "pack_size": product.pack_size,
         "is_active": product.is_active,
     }
 
@@ -164,6 +168,8 @@ def product_form(
     sell_price: str = Form(""),
     quantity: str = Form(""),
     reorder_level: str = Form(""),
+    moq: str = Form(""),
+    pack_size: str = Form(""),
     is_active: str = Form(""),
 ) -> dict[str, str]:
     """Collect the product modal's form fields without going through the JSON API."""
@@ -177,6 +183,8 @@ def product_form(
         "sell_price": sell_price,
         "quantity": quantity,
         "reorder_level": reorder_level,
+        "moq": moq,
+        "pack_size": pack_size,
         "is_active": is_active,
     }
 
@@ -191,6 +199,8 @@ def _normalize_form(form: dict[str, str], *, include_quantity: bool) -> dict[str
         "cost_price": form["cost_price"].strip() or "0",
         "sell_price": form["sell_price"].strip() or "0",
         "reorder_level": form["reorder_level"].strip() or "0",
+        "moq": form["moq"].strip() or "1",
+        "pack_size": form["pack_size"].strip() or "1",
         "is_active": form["is_active"].strip().lower() in {"1", "on", "true", "yes"},
     }
     if include_quantity:
@@ -483,6 +493,7 @@ DEFAULT_SUPPLIER_FORM_VALUES: dict[str, object] = {
     "phone": "",
     "address": "",
     "notes": "",
+    "lead_time_days": 7,
 }
 
 
@@ -527,6 +538,7 @@ def _form_values_from_supplier(supplier: Supplier) -> dict[str, object]:
         "phone": supplier.phone or "",
         "address": supplier.address or "",
         "notes": supplier.notes or "",
+        "lead_time_days": supplier.lead_time_days,
     }
 
 
@@ -554,6 +566,7 @@ def supplier_form(
     phone: str = Form(""),
     address: str = Form(""),
     notes: str = Form(""),
+    lead_time_days: str = Form(""),
 ) -> dict[str, str]:
     """Collect the supplier modal fields."""
     return {
@@ -563,6 +576,7 @@ def supplier_form(
         "phone": phone,
         "address": address,
         "notes": notes,
+        "lead_time_days": lead_time_days,
     }
 
 
@@ -1085,6 +1099,8 @@ def create_supplier_submit(
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
     values: dict[str, object] = {key: form[key].strip() for key in form}
+    if not values["lead_time_days"]:
+        values.pop("lead_time_days")
     try:
         supplier = supplier_service.create_supplier(db, SupplierCreate(**values))
     except (ValidationError, HTTPException) as exc:
@@ -1127,6 +1143,8 @@ def edit_supplier_submit(
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
     values: dict[str, object] = {key: form[key].strip() for key in form}
+    if not values["lead_time_days"]:
+        values.pop("lead_time_days")
     try:
         supplier_service.update_supplier(db, supplier_id, SupplierUpdate(**values))
     except (ValidationError, HTTPException) as exc:

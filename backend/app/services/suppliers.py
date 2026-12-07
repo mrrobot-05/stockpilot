@@ -66,6 +66,7 @@ def create_supplier(db: Session, payload: SupplierCreate) -> Supplier:
         phone=payload.phone,
         address=payload.address,
         notes=payload.notes,
+        lead_time_days=payload.lead_time_days,
     )
     db.add(supplier)
     try:

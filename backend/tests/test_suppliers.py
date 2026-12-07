@@ -26,6 +26,7 @@ def test_create_supplier(client: TestClient) -> None:
     assert created["phone"] == "555-0100"
     assert created["address"] == "1 Main St"
     assert created["notes"] == "Preferred vendor"
+    assert created["lead_time_days"] == 7
     assert created["product_count"] == 0
     assert created["created_at"] and created["updated_at"]
 
@@ -102,6 +103,62 @@ def test_patch_supplier(client: TestClient) -> None:
 
 def test_patch_supplier_not_found(client: TestClient) -> None:
     assert client.patch("/api/suppliers/999", json={"name": "Ghost"}).status_code == 404
+
+
+def test_create_supplier_with_lead_time(client: TestClient) -> None:
+    created = make_supplier(client, lead_time_days=30)
+
+    assert created["lead_time_days"] == 30
+    assert client.get(f"/api/suppliers/{created['id']}").json()["lead_time_days"] == 30
+
+
+def test_patch_supplier_lead_time(client: TestClient) -> None:
+    created = make_supplier(client)
+
+    response = client.patch(
+        f"/api/suppliers/{created['id']}", json={"lead_time_days": 14}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["lead_time_days"] == 14
+    assert client.get(f"/api/suppliers/{created['id']}").json()["lead_time_days"] == 14
+
+
+@pytest.mark.parametrize("value", [-1, 400])
+def test_supplier_lead_time_validation(client: TestClient, value: int) -> None:
+    assert (
+        client.post("/api/suppliers", json={"name": "Acme", "lead_time_days": value})
+        .status_code
+        == 422
+    )
+
+    created = make_supplier(client)
+    assert (
+        client.patch(
+            f"/api/suppliers/{created['id']}", json={"lead_time_days": value}
+        ).status_code
+        == 422
+    )
+
+
+def test_patch_supplier_lead_time_explicit_null_rejected(client: TestClient) -> None:
+    created = make_supplier(client, lead_time_days=14)
+
+    response = client.patch(
+        f"/api/suppliers/{created['id']}", json={"lead_time_days": None}
+    )
+
+    assert response.status_code == 422
+    assert client.get(f"/api/suppliers/{created['id']}").json()["lead_time_days"] == 14
+
+
+def test_patch_supplier_empty_body_keeps_lead_time(client: TestClient) -> None:
+    created = make_supplier(client, lead_time_days=14)
+
+    response = client.patch(f"/api/suppliers/{created['id']}", json={})
+
+    assert response.status_code == 200
+    assert response.json()["lead_time_days"] == 14
 
 
 def test_patch_supplier_duplicate_name_conflict(client: TestClient) -> None:

@@ -41,6 +41,8 @@
             <th scope="col">Category</th>
             <th scope="col">Supplier</th>
             <th scope="col" class="text-end">{{ sort_link('Stock', 'quantity') }}</th>
+            <th scope="col" class="text-end">MOQ</th>
+            <th scope="col" class="text-end">Pack</th>
             <th scope="col">Status</th>
             <th scope="col" class="text-end">Cost</th>
             <th scope="col" class="text-end">{{ sort_link('Price', 'sell_price') }}</th>
@@ -67,6 +69,8 @@
                 {{ product.quantity }}
                 <span class="text-body-secondary small">/ {{ product.reorder_level }}</span>
               </td>
+              <td class="text-end oc-num">{{ product.moq }}</td>
+              <td class="text-end oc-num">{{ product.pack_size }}</td>
               <td class="text-nowrap">
                 {% if product.quantity == 0 %}
                   <span class="badge text-bg-danger">Out of stock</span>

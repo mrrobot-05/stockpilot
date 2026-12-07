@@ -1,7 +1,15 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 from app.schemas.category import CategoryBrief
 from app.schemas.supplier import SupplierBrief
@@ -69,6 +77,8 @@ class ProductBase(_ProductValidators):
     sell_price: Decimal = Decimal("0")
     quantity: int = 0
     reorder_level: int = 0
+    moq: int = Field(default=1, ge=1, le=100000)
+    pack_size: int = Field(default=1, ge=1, le=100000)
     is_active: bool = True
 
 
@@ -88,12 +98,22 @@ class ProductUpdate(_ProductValidators):
     sell_price: Decimal | None = None
     quantity: int | None = None
     reorder_level: int | None = None
+    moq: int | None = Field(default=None, ge=1, le=100000)
+    pack_size: int | None = Field(default=None, ge=1, le=100000)
     is_active: bool | None = None
 
     @field_validator("quantity", mode="before")
     @classmethod
     def reject_quantity(cls, value: object) -> object:
         raise ValueError("Use the stock movements API to change quantity")
+
+    @model_validator(mode="after")
+    def reject_explicit_null_terms(self) -> Self:
+        """An omitted field stays unchanged, but an explicit null is invalid."""
+        for field in ("moq", "pack_size"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
 
 
 class ProductRead(BaseModel):
@@ -111,6 +131,8 @@ class ProductRead(BaseModel):
     sell_price: Decimal
     quantity: int
     reorder_level: int
+    moq: int
+    pack_size: int
     is_active: bool
     created_at: datetime
     updated_at: datetime
