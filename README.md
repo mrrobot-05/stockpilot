@@ -122,8 +122,7 @@ migrations against a scratch database, set `DATABASE_URL` to a temporary SQLite 
 
 `.github/workflows/ci.yml` runs those checks on Python 3.12 and 3.13 for pushes and pull
 requests, plus `node --check` on the app's JavaScript. No build step or runtime Node
-dependency is required to run StockPilot itself. Repository setup and push steps are in
-[docs/PUBLISHING.md](docs/PUBLISHING.md).
+dependency is required to run StockPilot itself.
 
 ## Screenshots
 
@@ -148,7 +147,6 @@ stockpilot/
 ├── docs/
 │   ├── screenshots/README.md  # how to capture local screenshots
 │   ├── ARCHITECTURE.md     # request flow, data model and security posture
-│   ├── PUBLISHING.md       # GitHub description, topics and push checklist
 │   └── README.md           # documentation index
 ├── CHANGELOG.md            # release notes
 ├── CONTRIBUTING.md         # setup and contribution guide
